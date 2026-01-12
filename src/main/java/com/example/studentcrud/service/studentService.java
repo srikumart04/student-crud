@@ -1,53 +1,61 @@
 package com.example.studentcrud.service;
 
+import com.example.studentcrud.dto.studentRequest;
+import com.example.studentcrud.dto.studentResponse;
+import com.example.studentcrud.dto.studentResponse;
+import com.example.studentcrud.exception.studentNotFoundException;
+import com.example.studentcrud.kafka.studentProducer;
 import com.example.studentcrud.model.student;
 import com.example.studentcrud.repository.studentRepository;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
 
 import java.util.List;
-import java.util.Optional;
+import java.util.stream.Collectors;
 
 @Service
 public class studentService {
 
     @Autowired
-    private studentRepository studentRepository;
+    private studentRepository repository;
 
-    // Create or Update Student
-    public student saveStudent(student student) {
-        return studentRepository.save(student);
+    @Autowired
+    private studentProducer producer;
+
+    public studentResponse saveStudent(studentRequest request) {
+        student s = new student();
+        s.setName(request.name());
+        s.setEmail(request.email());
+        s.setAge(request.age());
+
+        student saved = repository.save(s);
+        producer.sendMessage("CREATED: " + saved.getName());
+
+        return mapToResponse(saved);
     }
 
-    // Get all Students
-    public List<student> getAllStudents() {
-        return studentRepository.findAll();
+    public List<studentResponse> getAllStudents() {
+        return repository.findAll().stream()
+                .map(this::mapToResponse)
+                .collect(Collectors.toList());
     }
 
-    // Get Student by ID
-    public Optional<student> getStudentById(Long id){
-        return studentRepository.findById(id);
+    public studentResponse getStudentById(Long id) {
+        student s = repository.findById(id)
+                .orElseThrow(() -> new studentNotFoundException("Student with ID " + id + " not found"));
+        return mapToResponse(s);
     }
 
-    // Get Student by email
-    public Optional<student> getStudentByEmail(String email){
-        return studentRepository.findByEmail(email);
+    public void deleteStudent(Long id) {
+        if(!repository.existsById(id)) {
+            throw new studentNotFoundException("Cannot delete. Student ID " + id + " not found");
+        }
+        repository.deleteById(id);
+        producer.sendMessage("DELETED: ID " + id);
     }
 
-    // Update Student
-    public student updateStudent(Long id, student studentDetails){
-        student student = studentRepository.findById(id)
-                .orElseThrow(() -> new RuntimeException("student not found with id:" + id));
-
-        student.setName(studentDetails.getName());
-        student.setEmail(studentDetails.getEmail());
-        student.setAge(studentDetails.getAge());
-
-        return studentRepository.save(student);
-    }
-
-    // Delete student
-    public void deleteStudent(Long id){
-        studentRepository.deleteById(id);
+    // Helper method to convert Entity to DTO
+    private studentResponse mapToResponse(student s) {
+        return new studentResponse(s.getId(), s.getName(), s.getEmail(), s.getAge());
     }
 }
