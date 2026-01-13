@@ -42,7 +42,7 @@ public class studentService {
 
     public studentResponse getStudentById(Long id) {
         student s = repository.findById(id)
-                .orElseThrow(() -> new studentNotFoundException("Student with ID " + id + " not found"));
+                .orElseThrow(() -> new studentNotFoundException("Cannot Update. Student with ID " + id + " not found"));
         return mapToResponse(s);
     }
 
